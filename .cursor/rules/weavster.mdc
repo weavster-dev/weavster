@@ -1,0 +1,25 @@
+---
+description: Weavster repo rules — pointer to AGENTS.md; Go, no CGo, hexagonal, SQLite-only tests
+alwaysApply: true
+---
+
+# Weavster rules
+
+Follow `AGENTS.md` first — it is authoritative over this file. Also read `CONTRIBUTING.md`, `agentic-manifest.json`, `specs/`, and `docs/agent-onboarding.md`. On conflict, surface it; do not resolve silently. Keep this file in sync with `AGENTS.md`.
+
+## Essentials
+
+- No CGo: `import "C"` fails the build. Cross-compile `CGO_ENABLED=0` to linux/amd64, linux/arm64, darwin/arm64 as one static binary. Go version is in `go.mod` (1.22).
+- Hexagonal: depend only on Go interfaces (ports) defined in the consuming package, never on another component's concrete type.
+- Layout: entrypoint in `cmd/weavster`; private packages under the internal directory; exported libraries only under `pkg/`.
+- Surgical, minimal changes; match existing style; no speculative features or abstractions.
+- Tests never require PostgreSQL: use in-memory store or SQLite `:memory:`/temp files, table-driven with the Go `testing` package. Server-restart tests need PostgreSQL only (D-55) and run only when `WEAVSTER_TEST_POSTGRES_DSN` is set.
+- Generated contracts: edit the embedded source, then run `go generate ./...` to refresh the published copies in `agent-docs/` (see the table in `CONTRIBUTING.md`).
+
+## Gates before done
+
+`gofmt -l .` prints nothing · `go vet ./...` · `golangci-lint run` passes (fix findings, do not add `//nolint`) · `go test -race ./...` · `scripts/check-coverage.sh` (every package at least 90%).
+
+## Docs and commits
+
+User docs in `docs/` explain how to use the tool with concrete examples — no godocs or architecture. Docs land alongside code. Add a `CHANGELOG.md` entry under `[Unreleased]` for user-visible changes; README describes what exists now only. Commit style: lowercase imperative summary; use `git commit -s` (Signed-off-by).
