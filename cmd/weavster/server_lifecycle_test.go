@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -17,6 +18,35 @@ func TestIsPrivileged(t *testing.T) {
 	want := os.Geteuid() == 0
 	if got := isPrivileged(); got != want {
 		t.Errorf("isPrivileged() = %v, want %v", got, want)
+	}
+}
+
+// TestWarnAllInterfaces covers the startup warning for a cleartext listener
+// bound to every interface (#271): wildcard addresses warn on stderr, a
+// loopback or named-host address does not, and an unparsable or empty
+// address stays silent.
+func TestWarnAllInterfaces(t *testing.T) {
+	tests := []struct {
+		addr string
+		want bool
+	}{
+		{"0.0.0.0:8080", true},
+		{":8080", true},
+		{"[::]:8080", true},
+		{"127.0.0.1:8080", false},
+		{"localhost:8080", false},
+		{"192.168.1.10:8080", false},
+		{"", false},
+		{"no-port", false},
+	}
+	for _, tc := range tests {
+		var stderr bytes.Buffer
+		logger := slog.New(slog.NewTextHandler(&stderr, nil))
+		warnAllInterfaces(logger, tc.addr)
+		got := strings.Contains(stderr.String(), "binds all interfaces")
+		if got != tc.want {
+			t.Errorf("warnAllInterfaces(%q): warned = %v, want %v (stderr = %q)", tc.addr, got, tc.want, stderr.String())
+		}
 	}
 }
 

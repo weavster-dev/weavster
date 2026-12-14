@@ -28,9 +28,15 @@ go build -o bin/weavster ./cmd/weavster
 
 ```bash
 go build -o bin/weavster ./cmd/weavster    # local build
-weavster server 0.0.0.0:8080               # start the server
+weavster server 127.0.0.1:8080             # start the server
 weavster test --format junit --output artifacts/
 ```
+
+Keep the cleartext listener on `127.0.0.1` for local development: plain HTTP
+sends credentials in cleartext, so use an HTTPS listener (`listen.tlsAddress`,
+see [Server configuration](docs/server-config.md)) for anything reachable over
+a network. The server warns at startup when the cleartext listener binds all
+interfaces (`0.0.0.0`, `::`, or a bare port).
 
 The binary must cross-compile to `linux/amd64`, `linux/arm64`, and `darwin/arm64`
 as a single static binary with **zero CGo**:

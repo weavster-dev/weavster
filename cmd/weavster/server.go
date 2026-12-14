@@ -380,6 +380,7 @@ func runServer(args []string, stderr io.Writer) int {
 		}
 		bound = append(bound, ln)
 	}
+	warnAllInterfaces(logger, cfg.Listen.Address)
 
 	// Background workers run until runServer returns, and stop before the
 	// store closes.
@@ -449,6 +450,20 @@ func shutdown(servers []*http.Server, stopWorkers context.CancelFunc, workersDon
 		return false
 	}
 	return clean
+}
+
+// warnAllInterfaces warns on stderr when a cleartext listener binds every
+// interface (an empty host, 0.0.0.0, or ::): plain HTTP then sends
+// credentials in cleartext to anyone who can reach the machine. The TLS
+// listener is not warned about; it is encrypted.
+func warnAllInterfaces(logger *slog.Logger, addr string) {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		logger.Warn("cleartext listener binds all interfaces: plain HTTP sends credentials in cleartext; keep the cleartext listener on 127.0.0.1 and use an HTTPS listener for network access", "address", addr)
+	}
 }
 
 // listeners describes the configured listen addresses (ports-in-use).
