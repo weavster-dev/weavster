@@ -1,0 +1,33 @@
+# EditorConfig — matches this repo's formatters: gofmt (tabs) for Go,
+# 2-space indent for YAML/JSON. See AGENTS.md gates (gofmt -l . must be clean).
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+max_line_length = off
+
+[*.go]
+indent_style = tab
+indent_size = tab
+tab_width = 4
+
+[*.{yml,yaml,json}]
+indent_style = space
+indent_size = 2
+
+[*.md]
+indent_style = space
+indent_size = 2
+# Markdown hard line breaks are two trailing spaces; do not strip them.
+trim_trailing_whitespace = false
+
+[*.sh]
+indent_style = space
+indent_size = 4
+
+[Makefile]
+indent_style = tab
