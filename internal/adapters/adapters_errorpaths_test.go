@@ -141,7 +141,7 @@ func TestReadMLLPFrameErrorPaths(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if _, err := readMLLPFrame(strings.NewReader(string(c.data))); err == nil {
+			if _, err := readMLLPFrame(strings.NewReader(string(c.data)), DefaultMaxMessageBytes); err == nil {
 				t.Errorf("readMLLPFrame(%v) expected error, got nil", c.data)
 			}
 		})
@@ -151,7 +151,7 @@ func TestReadMLLPFrameErrorPaths(t *testing.T) {
 // TestReadMLLPFrameWrongStartByte covers the unexpected start-byte branch,
 // which returns io.ErrUnexpectedEOF rather than io.EOF.
 func TestReadMLLPFrameWrongStartByte(t *testing.T) {
-	if _, err := readMLLPFrame(strings.NewReader("X")); err != io.ErrUnexpectedEOF {
+	if _, err := readMLLPFrame(strings.NewReader("X"), DefaultMaxMessageBytes); err != io.ErrUnexpectedEOF {
 		t.Errorf("readMLLPFrame(X) error = %v, want io.ErrUnexpectedEOF", err)
 	}
 }
@@ -161,7 +161,7 @@ func TestReadMLLPFrameWrongStartByte(t *testing.T) {
 // content rather than the frame terminator.
 func TestReadMLLPFrameFSNotTerminator(t *testing.T) {
 	data := []byte{0x0B, 0x1C, 0x20, 0x1C, 0x0D}
-	got, err := readMLLPFrame(strings.NewReader(string(data)))
+	got, err := readMLLPFrame(strings.NewReader(string(data)), DefaultMaxMessageBytes)
 	if err != nil {
 		t.Fatal(err)
 	}

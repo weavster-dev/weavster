@@ -20,16 +20,27 @@ const mllpStart = 0x0B // VT
 var mllpEnd = []byte{0x1C, 0x0D} // FS CR
 
 // readMLLPFrame reads one MLLP frame from r (leading start byte through the
-// FS CR terminator).
-func readMLLPFrame(r io.Reader) ([]byte, error) {
+// FS CR terminator). The body is buffered up to max bytes (the default
+// limit when max is not positive); a larger frame stops the read at the
+// limit with ErrMessageTooLarge, leaving the rest of the frame unread.
+func readMLLPFrame(r io.Reader, max int) ([]byte, error) {
+	if max <= 0 {
+		max = DefaultMaxMessageBytes
+	}
 	var buf bytes.Buffer
-	// Expect the start byte.
 	start := make([]byte, 1)
 	if _, err := io.ReadFull(r, start); err != nil {
 		return nil, err
 	}
 	if start[0] != mllpStart {
 		return nil, io.ErrUnexpectedEOF
+	}
+	appendBody := func(b byte) error {
+		if buf.Len() >= max {
+			return ErrMessageTooLarge
+		}
+		buf.WriteByte(b)
+		return nil
 	}
 	one := make([]byte, 1)
 	for {
@@ -44,11 +55,17 @@ func readMLLPFrame(r io.Reader) ([]byte, error) {
 				return buf.Bytes(), nil
 			}
 			// Not a terminator: keep the bytes.
-			buf.WriteByte(mllpEnd[0])
-			buf.WriteByte(one[0])
+			if err := appendBody(mllpEnd[0]); err != nil {
+				return nil, err
+			}
+			if err := appendBody(one[0]); err != nil {
+				return nil, err
+			}
 			continue
 		}
-		buf.WriteByte(one[0])
+		if err := appendBody(one[0]); err != nil {
+			return nil, err
+		}
 	}
 }
 
@@ -192,15 +209,26 @@ func (s *MLLPSink) Close() error { return nil }
 type MLLPSource struct {
 	listener net.Listener
 	conn     net.Conn
+	maxFrame int
 }
 
 // ListenMLLP binds an MLLP source on addr.
 func ListenMLLP(addr string) (*MLLPSource, error) {
+	return ListenMLLPWith(addr, 0)
+}
+
+// ListenMLLPWith binds an MLLP source on addr accepting frames up to
+// maxFrame body bytes (DefaultMaxMessageBytes when not positive). A
+// larger frame closes the connection.
+func ListenMLLPWith(addr string, maxFrame int) (*MLLPSource, error) {
 	l, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, err
 	}
-	return &MLLPSource{listener: l}, nil
+	if maxFrame <= 0 {
+		maxFrame = DefaultMaxMessageBytes
+	}
+	return &MLLPSource{listener: l, maxFrame: maxFrame}, nil
 }
 
 // Addr returns the bound address.
@@ -217,8 +245,15 @@ func (s *MLLPSource) Read(ctx context.Context) (Message, error) {
 		}
 		s.conn = conn
 	}
-	body, err := readMLLPFrame(s.conn)
+	body, err := readMLLPFrame(s.conn, s.maxFrame)
 	if err != nil {
+		if errors.Is(err, ErrMessageTooLarge) {
+			// The frame was abandoned mid-stream, so the byte
+			// position is unrecoverable; reset the connection
+			// and accept a fresh one on the next Read.
+			_ = s.conn.Close()
+			s.conn = nil
+		}
 		return Message{}, err
 	}
 	return Message{Body: body}, nil

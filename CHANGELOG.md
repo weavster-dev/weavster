@@ -179,6 +179,7 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- The library HTTP and MLLP sources no longer buffer input of any size: both stop at the 10 MiB message-body limit (`docs/limits.md`), configurable per source. An oversized HTTP body gets `413` and is never queued; an oversized MLLP frame stops the read and resets its connection (#186).
 - Dependencies: `github.com/cloudflare/circl` v1.3.7 → v1.6.3, with `golang.org/x/crypto`, `x/sync`, `x/sys`, and `x/text` raised to the versions it needs. This clears advisories GO-2025-3754 and GO-2026-4550 (#187).
 - XML parsing no longer copies every namespace binding for each declaration (#313). A small document with many namespace declarations took memory and CPU quadratic in its size; scopes are now restored at each end tag.
 - Preserve test failure diagnostics in `scripts/check-coverage.sh` alongside the per-package coverage summary.

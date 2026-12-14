@@ -45,7 +45,7 @@ func TestMLLPFrame(t *testing.T) {
 	if frame[0] != mllpStart || frame[len(frame)-1] != mllpEnd[1] || frame[len(frame)-2] != mllpEnd[0] {
 		t.Fatalf("bad frame: %v", frame)
 	}
-	body, err := readMLLPFrame(bytes.NewReader(frame))
+	body, err := readMLLPFrame(bytes.NewReader(frame), DefaultMaxMessageBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestMLLPSinkWritesFramed(t *testing.T) {
 			return
 		}
 		defer func() { _ = conn.Close() }()
-		body, err := readMLLPFrame(conn)
+		body, err := readMLLPFrame(conn, DefaultMaxMessageBytes)
 		if err != nil {
 			return
 		}

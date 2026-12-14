@@ -3,6 +3,7 @@ package adapters
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -132,15 +133,43 @@ func (e *httpStatusError) Error() string {
 
 func (s *HTTPSink) Close() error { return nil }
 
+// DefaultMaxMessageBytes is the default largest message a listener
+// source accepts: the 10 MiB message-body limit in docs/limits.md.
+// Oversized input is rejected without buffering past the limit.
+const DefaultMaxMessageBytes = 10 << 20
+
+// ErrMessageTooLarge reports input over a source's configured limit.
+var ErrMessageTooLarge = errors.New("message too large")
+
 // HTTPSource accepts POST requests on path and buffers them for Read.
 type HTTPSource struct {
-	path string
-	ch   chan Message
+	path         string
+	ch           chan Message
+	maxBodyBytes int
 }
+
+// HTTPSourceOptions shape an HTTP source. A zero MaxBodyBytes means
+// DefaultMaxMessageBytes.
+type HTTPSourceOptions struct {
+	MaxBodyBytes int
+}
+
+// httpSourceQueueSize bounds buffered bodies; retained bytes stay
+// below depth times the per-source body limit.
+const httpSourceQueueSize = 64
 
 // NewHTTPSource returns an HTTP listener source for the given path.
 func NewHTTPSource(path string) *HTTPSource {
-	return &HTTPSource{path: path, ch: make(chan Message, 64)}
+	return NewHTTPSourceWith(path, HTTPSourceOptions{})
+}
+
+// NewHTTPSourceWith returns an HTTP listener source with opts.
+func NewHTTPSourceWith(path string, opts HTTPSourceOptions) *HTTPSource {
+	max := opts.MaxBodyBytes
+	if max <= 0 {
+		max = DefaultMaxMessageBytes
+	}
+	return &HTTPSource{path: path, ch: make(chan Message, httpSourceQueueSize), maxBodyBytes: max}
 }
 
 func (s *HTTPSource) Name() string { return "http" }
@@ -152,9 +181,21 @@ func (s *HTTPSource) Handler() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		body, err := io.ReadAll(r.Body)
+		max := s.maxBodyBytes
+		if max <= 0 {
+			max = DefaultMaxMessageBytes
+		}
+		// LimitReader caps buffering at max+1 whatever the framing
+		// (Content-Length or chunked); the extra byte separates
+		// "at limit" from "over limit". Oversized bodies are
+		// rejected before enqueue, so the queue never holds one.
+		body, err := io.ReadAll(io.LimitReader(r.Body, int64(max)+1))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if len(body) > max {
+			http.Error(w, ErrMessageTooLarge.Error(), http.StatusRequestEntityTooLarge)
 			return
 		}
 		select {
