@@ -44,6 +44,36 @@ func TestSQLStoreDeleteItemErrors(t *testing.T) {
 			t.Errorf("unmet expectations: %v", err)
 		}
 	})
+
+	// A delete that matches no row reports ErrItemNotFound, not success.
+	t.Run("not found", func(t *testing.T) {
+		s, mock := newMockSQLStore(t)
+		mock.ExpectExec(`DELETE FROM config_items WHERE kind = ? AND name = ?`).
+			WithArgs("map", "region").
+			WillReturnResult(sqlmock.NewResult(0, 0))
+
+		if err := s.DeleteItem(context.Background(), "map", "region"); !errors.Is(err, ErrItemNotFound) {
+			t.Fatalf("DeleteItem error = %v, want %v", err, ErrItemNotFound)
+		}
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Errorf("unmet expectations: %v", err)
+		}
+	})
+}
+
+func TestSQLStorePutItemError(t *testing.T) {
+	s, mock := newMockSQLStore(t)
+	wantErr := errors.New("put boom")
+	mock.ExpectExec(upsertItemsSQL).
+		WithArgs("map", "region", `"eu"`).
+		WillReturnError(wantErr)
+
+	if err := s.PutItem(context.Background(), "map", "region", json.RawMessage(`"eu"`)); !errors.Is(err, wantErr) {
+		t.Fatalf("PutItem error = %v, want %v", err, wantErr)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("unmet expectations: %v", err)
+	}
 }
 
 func TestSQLStoreReplaceItemsErrors(t *testing.T) {
