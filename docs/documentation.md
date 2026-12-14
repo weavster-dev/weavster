@@ -60,6 +60,8 @@ mkdocs gh-deploy --force
 This builds the site into `site/` and pushes it to the `gh-pages` branch.
 GitHub Pages serves it at <https://docs.weavster.dev/>.
 
+The canonical public address is the custom domain above: `mkdocs.yml` sets `site_url` to it and `docs/CNAME` carries the same hostname (CI checks the two agree). GitHub Pages hosts the site on the `gh-pages` branch; the project URL <https://weavster-dev.github.io/weavster/> is not canonical and redirects to the custom domain.
+
 ## Versioning
 
 Not yet versioned. The `gh-pages` branch always reflects `main`. When

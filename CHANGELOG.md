@@ -179,6 +179,7 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Canonical documentation URL (#136): the issue-template contact link now points at https://docs.weavster.dev/ instead of the GitHub Pages project URL, `docs/documentation.md` states that the custom domain is canonical (the project URL redirects there) and that GitHub Pages only hosts the site, and the docs CI jobs check that `mkdocs.yml` `site_url` and `docs/CNAME` name the same host.
 - Dependencies: `github.com/cloudflare/circl` v1.3.7 → v1.6.3, with `golang.org/x/crypto`, `x/sync`, `x/sys`, and `x/text` raised to the versions it needs. This clears advisories GO-2025-3754 and GO-2026-4550 (#187).
 - XML parsing no longer copies every namespace binding for each declaration (#313). A small document with many namespace declarations took memory and CPU quadratic in its size; scopes are now restored at each end tag.
 - Preserve test failure diagnostics in `scripts/check-coverage.sh` alongside the per-package coverage summary.

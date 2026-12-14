@@ -2,5 +2,5 @@ blank_issues_enabled: true
 
 contact_links:
   - name: Weavster documentation
-    url: https://weavster-dev.github.io/weavster/
+    url: https://docs.weavster.dev/
     about: Read the docs before opening an issue.
