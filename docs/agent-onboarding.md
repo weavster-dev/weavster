@@ -92,7 +92,7 @@ Interface definitions live **in the consuming package** (Go idiom: "accept inter
   ```bash
   weavster test --format junit --output artifacts/
   ```
-- **Table-driven tests** are the Go idiom — prefer them. WASM executors MUST have a `.wasm` fixture or a build step that compiles a TinyGo sample under a pinned toolchain (checked in or produced by `make fixtures`).
+- **Table-driven tests** are the Go idiom — prefer them. WASM executors MUST have a `.wasm` fixture or a build step that compiles a TinyGo sample under a pinned toolchain.
 - Any test that needs a database MUST use SQLite (in-memory `:memory:` or temp file) — **never require Postgres** for the test suite (constraint #3).
 
 ## 5. Lint / Format / Vet (run before declaring a module done)
