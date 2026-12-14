@@ -451,3 +451,28 @@ func TestLLMsTxt(t *testing.T) {
 		}
 	}
 }
+
+// TestReadmeLinksPublishedDocsSite: README.md links the published
+// documentation site at the site_url declared in mkdocs.yml (#115).
+func TestReadmeLinksPublishedDocsSite(t *testing.T) {
+	mkdocs, err := os.ReadFile(filepath.Join("..", "..", "mkdocs.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var siteURL string
+	for _, line := range strings.Split(string(mkdocs), "\n") {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "site_url:"); ok {
+			siteURL = strings.TrimSpace(v)
+		}
+	}
+	if siteURL == "" {
+		t.Fatal("mkdocs.yml has no site_url")
+	}
+	readme, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(readme), siteURL) {
+		t.Errorf("README.md does not link the published documentation site %s", siteURL)
+	}
+}
