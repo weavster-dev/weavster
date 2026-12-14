@@ -17,7 +17,7 @@ Single static Go binary (no CGo, no external runtime).
 
 Get the server running locally in under 5 minutes.
 
-**Prerequisites:** Go `>= 1.22` and `git`.
+**Prerequisites:** Go `>= 1.25` and `git`.
 
 ```bash
 git clone https://github.com/weavster-dev/weavster.git

@@ -40,7 +40,7 @@ weavster 1.2.0 (built 2026-10-01T12:00:00Z, go1.22.12, linux/amd64)
 - On macOS, a downloaded binary may be quarantined; `xattr -d com.apple.quarantine
   /usr/local/bin/weavster` clears it after you have checked the checksum.
 - To build from source instead, check out the release tag and run
-  `scripts/release.sh 1.2.0 dist` (Go 1.22 or later, no C compiler needed): it builds the same
+  `scripts/release.sh 1.2.0 dist` (Go 1.25 or later, no C compiler needed): it builds the same
   archives and checksums. A plain `go build ./cmd/weavster` works too but calls itself `0.1.0`,
   which is also the release the database records for each schema upgrade it applies; stamp the
   version with `go build -ldflags "-X main.version=1.2.0" -o weavster ./cmd/weavster`.

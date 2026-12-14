@@ -123,7 +123,7 @@ GOOS=darwin  GOARCH=arm64 CGO_ENABLED=0 go build -o bin/weavster-darwin-arm64  .
 ```bash
 docker build -t weavster:latest .
 ```
-The `Dockerfile` MUST be multi-stage (`golang:1.22` → `gcr.io/distroless/static-debian12:nonroot`), run as non-root, and contain only the static binary + the `agent-docs/` assets.
+The `Dockerfile` MUST be multi-stage (`golang:1.25` → `gcr.io/distroless/static-debian12:nonroot`), run as non-root, and contain only the static binary + the `agent-docs/` assets.
 
 ## 7. Version Control of Your Work
 

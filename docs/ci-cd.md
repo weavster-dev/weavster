@@ -196,7 +196,7 @@ variables:
   WEAVSTER_VERSION: latest # pin a commit hash (or a release tag once releases exist)
 
 .weavster:
-  image: golang:1.22
+  image: golang:1.25
   before_script:
     - go install "github.com/weavster-dev/weavster/cmd/weavster@${WEAVSTER_VERSION}"
     - |

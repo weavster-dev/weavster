@@ -13,7 +13,7 @@ If these conflict, **surface the conflict — never resolve it silently.** Open 
 
 ## Prerequisites
 
-- Go `>= 1.22`
+- Go `>= 1.25`
 - `golangci-lint` (uses the repo's `.golangci.yml`)
 
 ## Setup

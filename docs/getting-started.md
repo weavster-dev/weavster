@@ -2,7 +2,7 @@
 
 In about ten minutes, run a server on your machine, test a flow offline, apply it from a file,
 and send it a message that is transformed and delivered. You need Docker (with Compose) and Go
-1.22 or later, and a checkout of the repository:
+1.25 or later, and a checkout of the repository:
 
 ```bash
 git clone https://github.com/weavster-dev/weavster

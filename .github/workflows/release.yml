@@ -23,7 +23,7 @@ jobs:
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.22'
+          go-version-file: 'go.mod'
       - name: Format check
         run: test -z "$(gofmt -l .)"
       - name: Vet
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.22'
+          go-version-file: 'go.mod'
       - name: Build the archives and checksums
         run: scripts/release.sh "${GITHUB_REF_NAME#v}" dist
       - name: Verify the archives
