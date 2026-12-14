@@ -333,5 +333,31 @@ These settings apply to the first-run `admin` password and to every login. See
 
 ## Root accounts
 
-The server refuses to run as `root`. Set the environment variable `WEAVSTER_ALLOW_ROOT=1` to
-override this.
+`weavster server` refuses to start under a privileged OS account (uid 0, `root`) unless
+`WEAVSTER_ALLOW_ROOT=1` is set. Run the server as a dedicated, unprivileged service account
+instead — one that owns only the directories it needs (configuration, data, flow files) and
+can read only the secrets it is given; see [Production setup](production.md). The refusal is
+checked after the command-line usage errors and before the configuration is read, prints one
+`Error:` line on stderr, and exits `1`:
+
+```text
+Error: refusing to run under a privileged OS account; use a dedicated service account or set WEAVSTER_ALLOW_ROOT=1
+```
+
+Verify both behaviours from a root shell:
+
+```bash
+./bin/weavster server 127.0.0.1:8080
+# Error: refusing to run under a privileged OS account; use a dedicated service account or set WEAVSTER_ALLOW_ROOT=1  (exit 1)
+WEAVSTER_ALLOW_ROOT=1 ./bin/weavster server 127.0.0.1:8080
+# starts serving (the override applies to this process only)
+```
+
+Only the exact value `1` enables the override; any other value (including empty) does not.
+Use the override only for a short-lived, deliberate exception — for example a throwaway
+local or CI container where no other account exists. Do not use it as a deployment
+default: the server then runs with full root privileges while holding the store connection
+string, flow credentials, and the files flows read and write, so a compromised server (or a
+flow that reaches the host filesystem) has complete control of the machine or container.
+The distributed Docker image already runs as the unprivileged `nonroot` user (uid 65532),
+so the override is not normally needed in a container; see [Install](install.md#run-in-a-container).

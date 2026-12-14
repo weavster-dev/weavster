@@ -179,6 +179,7 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Documentation (#116): the server configuration guide's Root accounts section now quotes the privileged-run refusal exactly, shows how to verify the guard and the `WEAVSTER_ALLOW_ROOT=1` override, recommends a dedicated unprivileged service account, and states when the override should and should not be used (the Docker image runs as `nonroot`, so it is not normally needed there). No behaviour change.
 - Dependencies: `github.com/cloudflare/circl` v1.3.7 → v1.6.3, with `golang.org/x/crypto`, `x/sync`, `x/sys`, and `x/text` raised to the versions it needs. This clears advisories GO-2025-3754 and GO-2026-4550 (#187).
 - XML parsing no longer copies every namespace binding for each declaration (#313). A small document with many namespace declarations took memory and CPU quadratic in its size; scopes are now restored at each end tag.
 - Preserve test failure diagnostics in `scripts/check-coverage.sh` alongside the per-package coverage summary.
