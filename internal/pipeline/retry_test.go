@@ -322,3 +322,125 @@ func TestRetryStaleSnapshot(t *testing.T) {
 		t.Error("a message missing from the store: want error")
 	}
 }
+
+// errSearch is returned by searchFailStore.Search.
+var errSearch = errors.New("search down")
+
+// searchFailStore fails every Search, as a durable store outage would.
+type searchFailStore struct {
+	*state.MemStore
+}
+
+func (s *searchFailStore) Search(context.Context, state.Query) ([]state.Message, error) {
+	return nil, errSearch
+}
+
+// TestRetryDueSearchFailurePropagatesBeforeLookup: when the durable-store
+// search fails, RetryDue returns the error without any per-message lookup.
+func TestRetryDueSearchFailurePropagatesBeforeLookup(t *testing.T) {
+	ctx := context.Background()
+	mem := state.NewMemStore()
+	_ = mem.Put(ctx, state.Message{ID: "1", FlowID: "f", Status: state.StatusReceived, ContentType: "json", Raw: []byte(`{}`)})
+	p := New(&searchFailStore{MemStore: mem}, func(Destination) (Sink, error) { return &recordingSink{}, nil }, nil, Options{})
+	lookups := 0
+	n, err := p.RetryDue(ctx, func(context.Context, string) (Flow, error) {
+		lookups++
+		return Flow{ID: "f"}, nil
+	})
+	if n != 0 || !errors.Is(err, errSearch) {
+		t.Errorf("RetryDue = %d, %v; want 0, %v", n, err, errSearch)
+	}
+	if lookups != 0 {
+		t.Errorf("flow lookup called %d times after a search failure, want 0", lookups)
+	}
+}
+
+// cancelOnWriteSink cancels the pass context on its first delivery.
+type cancelOnWriteSink struct {
+	cancel context.CancelFunc
+	writes int
+}
+
+func (s *cancelOnWriteSink) Write(context.Context, Delivery) error {
+	s.writes++
+	s.cancel()
+	return nil
+}
+
+// TestRetryDueCancellationBetweenMessages: cancellation during one message
+// lets that message finish (retryOne runs without cancellation) but stops
+// the pass before the next queued message.
+func TestRetryDueCancellationBetweenMessages(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	store := state.NewMemStore()
+	sink := &cancelOnWriteSink{cancel: cancel}
+	p := New(store, func(Destination) (Sink, error) { return sink, nil }, nil, Options{BackoffBase: time.Millisecond})
+	f := Flow{ID: "f", Destinations: []Destination{{Name: "a", Type: "file", Dir: "d"}}}
+	for _, id := range []string{"1", "2"} {
+		_ = store.Put(ctx, state.Message{ID: id, FlowID: "f", Status: state.StatusReceived, ContentType: "json", Raw: []byte(`{}`)})
+	}
+	n, err := p.RetryDue(ctx, func(context.Context, string) (Flow, error) { return f, nil })
+	if err != nil || n != 1 {
+		t.Fatalf("RetryDue = %d, %v; want 1, nil (first message completes despite cancellation)", n, err)
+	}
+	if sink.writes != 1 {
+		t.Errorf("deliveries = %d, want 1 (pass must stop before the next message)", sink.writes)
+	}
+	if m, _ := store.Get(context.Background(), "1"); m.Status != state.StatusSent {
+		t.Errorf("message 1 status = %s, want sent", m.Status)
+	}
+	if m, _ := store.Get(context.Background(), "2"); m.Status != state.StatusReceived {
+		t.Errorf("message 2 status = %s, want untouched received", m.Status)
+	}
+}
+
+// recordingGate counts ProcessFlow acquisitions and releases, and records
+// whether the gate was held when its callbacks ran.
+type recordingGate struct {
+	acquired int
+	released int
+	flowIDs  []string
+}
+
+func (g *recordingGate) ProcessFlow(flowID string) (done func()) {
+	g.acquired++
+	g.flowIDs = append(g.flowIDs, flowID)
+	return func() { g.released++ }
+}
+
+func (g *recordingGate) isHeld() bool { return g.acquired == g.released+1 }
+
+// TestRetryDueGateHeldThroughLookupAndSinkFactory: the flow gate is held
+// while RetryDue looks the flow up and constructs its sinks, and released
+// exactly once when the message is done.
+func TestRetryDueGateHeldThroughLookupAndSinkFactory(t *testing.T) {
+	ctx := context.Background()
+	store := state.NewMemStore()
+	gate := &recordingGate{}
+	heldAtLookup, heldAtSinkFactory := false, false
+	p := New(store, func(Destination) (Sink, error) {
+		heldAtSinkFactory = gate.isHeld()
+		return &recordingSink{}, nil
+	}, nil, Options{Gate: gate})
+	f := Flow{ID: "f", Destinations: []Destination{{Name: "a", Type: "file", Dir: "d"}}}
+	_ = store.Put(ctx, state.Message{ID: "1", FlowID: "f", Status: state.StatusReceived, ContentType: "json", Raw: []byte(`{}`)})
+	n, err := p.RetryDue(ctx, func(context.Context, string) (Flow, error) {
+		heldAtLookup = gate.isHeld()
+		return f, nil
+	})
+	if err != nil || n != 1 {
+		t.Fatalf("RetryDue = %d, %v; want 1, nil", n, err)
+	}
+	if !heldAtLookup {
+		t.Error("gate was not held during flow lookup")
+	}
+	if !heldAtSinkFactory {
+		t.Error("gate was not held during sink construction")
+	}
+	if gate.acquired != 1 || gate.released != 1 {
+		t.Errorf("gate acquired %d released %d times, want exactly 1 and 1", gate.acquired, gate.released)
+	}
+	if len(gate.flowIDs) != 1 || gate.flowIDs[0] != "f" {
+		t.Errorf("gate flowIDs = %v, want [f]", gate.flowIDs)
+	}
+}
