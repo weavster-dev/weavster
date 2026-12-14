@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -288,5 +289,92 @@ func TestMLLPServerNoReply(t *testing.T) {
 	_ = conn.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
 	if n, _ := conn.Read(make([]byte, 10)); n != 0 {
 		t.Errorf("a reply was sent (%d bytes)", n)
+	}
+}
+
+// acceptTimeoutError is a net.Error whose Timeout is true, as a listener
+// with an accept deadline produces when the deadline passes.
+type acceptTimeoutError struct{}
+
+func (acceptTimeoutError) Error() string   { return "simulated accept timeout" }
+func (acceptTimeoutError) Timeout() bool   { return true }
+func (acceptTimeoutError) Temporary() bool { return true }
+
+var errAcceptPermanent = errors.New("simulated permanent listener failure")
+
+// timeoutThenRealListener fails its first Accept with a timeout, delegates
+// the second to a real loopback listener, and blocks later accepts until
+// perm is closed (permanent failure) or the listener is closed.
+type timeoutThenRealListener struct {
+	net.Listener
+	calls     atomic.Int32
+	perm      chan struct{}
+	closed    chan struct{}
+	closeOnce sync.Once
+}
+
+func (l *timeoutThenRealListener) Accept() (net.Conn, error) {
+	switch n := l.calls.Add(1); {
+	case n == 1:
+		return nil, acceptTimeoutError{}
+	case n == 2:
+		return l.Listener.Accept()
+	default:
+		select {
+		case <-l.perm:
+
+		case <-l.closed:
+			return nil, net.ErrClosed
+		}
+		return nil, errAcceptPermanent
+	}
+}
+
+func (l *timeoutThenRealListener) Close() error {
+	l.closeOnce.Do(func() { close(l.closed) })
+	return l.Listener.Close()
+}
+
+// TestMLLPServerAcceptTimeoutRecovers: a timeout from Accept (a net.Error
+// with Timeout true) must not stop the accept loop: the next connection is
+// served normally. A later permanent listener error ends the loop.
+func TestMLLPServerAcceptTimeoutRecovers(t *testing.T) {
+	real, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln := &timeoutThenRealListener{
+		Listener: real,
+		perm:     make(chan struct{}),
+		closed:   make(chan struct{}),
+	}
+	srv := ServeMLLP(ln, func(frame []byte, _ error) []byte {
+		return append([]byte("ack "), frame...)
+	}, MLLPOptions{MaxFrame: 100, IdleTimeout: time.Minute, FrameTimeout: time.Minute})
+	defer func() { _ = srv.Close() }()
+
+	conn, err := net.Dial("tcp", real.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := conn.Write(MLLPFraming{}.wrap([]byte("hello"))); err != nil {
+		t.Fatal(err)
+	}
+	if got := readReply(t, bufio.NewReader(conn)); got != "ack hello" {
+		t.Errorf("reply after accept timeout = %q, want %q", got, "ack hello")
+	}
+	if ln.calls.Load() < 3 {
+		t.Errorf("accept calls = %d, want at least 3 (timeout, real, blocked)", ln.calls.Load())
+	}
+	close(ln.perm)
+	select {
+	case <-srv.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("accept loop did not end after permanent listener error")
+	}
+	if err := srv.Close(); err != nil {
+		t.Errorf("Close: %v", err)
 	}
 }
