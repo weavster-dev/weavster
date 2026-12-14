@@ -106,14 +106,14 @@ The [support matrix](docs/support-matrix.md) is the authoritative, per-capabilit
 ```bash
 go build -o bin/weavster ./cmd/weavster
 go test -race ./...
-weavster test --format junit --output artifacts/ examples/
+./bin/weavster test --format junit --output artifacts/ examples/
 ```
 
 ## Run
 
 ```bash
-weavster server 127.0.0.1:8080
-weavster server --config weavster.yaml   # see docs/server-config.md
+./bin/weavster server 127.0.0.1:8080
+./bin/weavster server --config weavster.yaml   # see docs/server-config.md
 ```
 
 With PostgreSQL 16 for local development (see docs/docker-compose.md):

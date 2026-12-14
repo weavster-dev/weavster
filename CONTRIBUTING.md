@@ -28,8 +28,8 @@ go build -o bin/weavster ./cmd/weavster
 
 ```bash
 go build -o bin/weavster ./cmd/weavster    # local build
-weavster server 0.0.0.0:8080               # start the server
-weavster test --format junit --output artifacts/
+./bin/weavster server 0.0.0.0:8080         # start the server
+./bin/weavster test --format junit --output artifacts/
 ```
 
 The binary must cross-compile to `linux/amd64`, `linux/arm64`, and `darwin/arm64`

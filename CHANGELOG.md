@@ -179,6 +179,7 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Runnable examples after a source build (#112): the Build/Run examples in `README.md` and `CONTRIBUTING.md` now invoke `./bin/weavster` (where `go build -o bin/weavster` puts it) instead of a bare `weavster` that is not on `PATH` in a fresh checkout.
 - Dependencies: `github.com/cloudflare/circl` v1.3.7 → v1.6.3, with `golang.org/x/crypto`, `x/sync`, `x/sys`, and `x/text` raised to the versions it needs. This clears advisories GO-2025-3754 and GO-2026-4550 (#187).
 - XML parsing no longer copies every namespace binding for each declaration (#313). A small document with many namespace declarations took memory and CPU quadratic in its size; scopes are now restored at each end tag.
 - Preserve test failure diagnostics in `scripts/check-coverage.sh` alongside the per-package coverage summary.
